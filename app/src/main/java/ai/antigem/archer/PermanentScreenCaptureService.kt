@@ -194,7 +194,15 @@ class PermanentScreenCaptureService : Service() {
             if (screenHeight % 2 != 0) screenHeight++
             screenDensity = dm.densityDpi
 
-            val mp = projectionManager.getMediaProjection(resultCode, data)
+            val mp = projectionManager.getMediaProjection(resultCode, data) ?: run {
+                Log.e(TAG, "MediaProjectionManager returned null projection")
+                ScreenCaptureSessionBus.updateSessionState(
+                    hasGrant = false,
+                    isCapturing = false,
+                    statusBn = "স্ক্রিন শেয়ার পারমিশন পাওয়া যায়নি"
+                )
+                return
+            }
             mediaProjection = mp
 
             mp.registerCallback(object : MediaProjection.Callback() {
