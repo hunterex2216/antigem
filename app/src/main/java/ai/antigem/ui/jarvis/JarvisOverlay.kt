@@ -306,7 +306,9 @@ private fun OrbLayer(
                         .pointerInput(Unit) {
                             detectTapGestures(
                                 onTap = { onTap() },
-                                onDoubleTap = { ai.antigem.archer.ui.ArcherMultimodalHudHostState.toggle() },
+                                onDoubleTap = {
+                                    JarvisController.vm.requestViewMode("ARCHER")
+                                },
                                 onLongPress = { JarvisController.panelOpen.value = true }
                             )
                         },

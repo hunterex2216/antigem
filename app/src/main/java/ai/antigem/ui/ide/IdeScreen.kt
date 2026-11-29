@@ -1023,6 +1023,19 @@ fun IdeScreen(
                             }
                         }
 
+                        // Archer 3D Home Button
+                        IconButton(
+                            onClick = { viewModel?.requestViewMode("ARCHER") },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Psychology,
+                                contentDescription = "Archer 3D Home",
+                                tint = Color(0xFF00FFA3),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
                         // AI Chat Drawer Toggle Button
                         IconButton(
                             onClick = onNavigateToChat,

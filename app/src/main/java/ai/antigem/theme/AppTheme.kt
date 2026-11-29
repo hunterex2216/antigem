@@ -309,7 +309,7 @@ object ThemeTokens {
 /** The themes that come with the app. */
 object BuiltInThemes {
     const val LIGHT_DEFAULT = "antigem_light"
-    const val DARK_DEFAULT = "discord"
+    const val DARK_DEFAULT = "archer_cyber"
     /** The original AntiGem dark look (no longer the default; the id stays so a saved choice still finds it). */
     private const val ANTIGEM_DARK = "antigem_dark"
 
@@ -389,6 +389,34 @@ object BuiltInThemes {
             "ansi_11" to 0xFFFDD072, "ansi_12" to 0xFF89BCFD, "ansi_13" to 0xFFCFA4FF, "ansi_14" to 0xFF79DFCF, "ansi_15" to 0xFFD6DBF5
         )
     )
+
+    /** Archer AI's Cyber-Obsidian & Electric Cyan/Matrix Green Command Theme */
+    private fun archerCyber(): AppTheme {
+        val m = mutableMapOf(
+            "background" to 0xFF080C18, "surface" to 0xFF10172A, "card" to 0xFF141D33, "surface_variant" to 0xFF19233C,
+            "on_background" to 0xFFEAF0FF, "on_surface" to 0xFFEAF0FF, "on_surface_variant" to 0xFFB0C0E0, "text_secondary" to 0xFFB0C0E0,
+            "primary" to 0xFF00E5FF, "on_primary" to 0xFF002026, "primary_container" to 0xFF003844, "on_primary_container" to 0xFFB8F8FF,
+            "secondary" to 0xFF8C62FF, "on_secondary" to 0xFF15003D, "secondary_container" to 0xFF28175A, "on_secondary_container" to 0xFFE5DEFF,
+            "tertiary" to 0xFFFF4D8D, "on_tertiary" to 0xFF330016, "tertiary_container" to 0xFF4C112B, "on_tertiary_container" to 0xFFFFD9E3,
+            "accent_alt" to 0xFF8C62FF, "inverse_primary" to 0xFF00E5FF,
+            "success" to 0xFF00E676, "warning" to 0xFFFFB300, "danger" to 0xFFFF1744, "info" to 0xFF00E5FF,
+            "surface_container_lowest" to 0xFF03050B, "surface_container_low" to 0xFF080C18, "surface_container" to 0xFF141D33,
+            "surface_container_high" to 0xFF1A2642, "surface_container_highest" to 0xFF223052,
+            "outline" to 0xFF344568, "outline_variant" to 0xFF1F2B45, "border" to 0xFF1F2B45, "fill" to 0xFF162035,
+            "user_bubble" to 0xFF1A2642, "thinking_bg" to 0xFF0D1424, "warning_container" to 0xFF3D2B00,
+            "inverse_surface" to 0xFFEAF0FF, "inverse_on_surface" to 0xFF080C18,
+            "accent_indigo" to 0xFF8C62FF, "accent_teal" to 0xFF00FFA3, "accent_pink" to 0xFFFF4D8D,
+            "code_bg" to 0xFF060913, "code_text" to 0xFFEAF0FF,
+            "syntax_keyword" to 0xFF00E5FF, "syntax_type" to 0xFF00FFA3, "syntax_string" to 0xFF69F0AE, "syntax_number" to 0xFFFFAB40,
+            "syntax_comment" to 0xFF5C6B8A, "syntax_function" to 0xFF8C62FF, "syntax_annotation" to 0xFFFF4D8D,
+            "syntax_punctuation" to 0xFFB0C0E0, "syntax_tag" to 0xFF8C62FF, "syntax_attribute" to 0xFF00FFA3,
+            "editor_bg" to 0xFF060913, "editor_panel" to 0xFF0C1222, "editor_text" to 0xFFEAF0FF, "editor_muted" to 0xFF5C6B8A,
+            "editor_border" to 0xFF1F2B45, "editor_selection" to 0xFF003844, "editor_line" to 0xFF0F172A,
+            "terminal_bg" to 0xFF04060D, "terminal_fg" to 0xFF00FFA3, "terminal_cursor" to 0xFF00E5FF
+        )
+        ThemeTokens.derive(m, m.keys.toSet(), true)
+        return AppTheme(id = "archer_cyber", name = "Archer Cyber", dark = true, builtIn = true, about = "Archer AI's Cyber-Obsidian & Electric Cyan Command Center", colors = m)
+    }
 
     /**
      * Discord's dark look: greys sampled from the Discord app (made darker so the app's dimmed text stays readable),
@@ -471,6 +499,7 @@ object BuiltInThemes {
                 0xFF268BD2, 0xFF2AA198, 0xFF6C71C4, 0xFF859900, 0xFFB58900, 0xFFDC322F, 0xFF268BD2,
                 0xFF002B36, listOf(0xFF859900, 0xFFB58900, 0xFF2AA198, 0xFFD33682, 0xFF657B83, 0xFF268BD2, 0xFFCB4B16, 0xFF93A1A1)),
             // dark: the same
+            archerCyber(),
             discord(),
             seeded("obsidian", L.theme.appTheme.obsidian, L.theme.appTheme.refinedDeepBlackWithLayeredSurfaces, true,
                 0xFF0D0E12, 0xFF0D0E12, 0xFF16181D, 0xFF1F2229, 0xFFECEDF0, 0xFF9297A3,

@@ -2290,6 +2290,14 @@ fun ChatScreen(
                         }
                     },
                     actions = {
+                        // Archer 3D Home Button
+                        IconButton(onClick = { viewModel.requestViewMode("ARCHER") }) {
+                            Icon(
+                                imageVector = Icons.Default.Psychology,
+                                contentDescription = "Archer 3D Home",
+                                tint = Color(0xFF00FFA3)
+                            )
+                        }
                         // Browser, Terminal and the IDE are in the floating switcher (always on)
                         if (isInFloatingWindow) {
                             IconButton(onClick = onMinimizeWindow) {

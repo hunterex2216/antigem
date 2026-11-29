@@ -34,6 +34,8 @@ import ai.antigem.ui.components.hiddenWhileOffscreen
 import ai.antigem.i18n.L
 
 enum class AppViewMode {
+    /** Archer AI: 3D Holographic Particle Globe & Omni-Agent Command Screen (Main / Front) */
+    ARCHER,
     CHAT,
     IDE,
     TERMINAL,
@@ -173,7 +175,8 @@ class MainActivity : ComponentActivity() {
                     "FILES" -> AppViewMode.FILES
                     "RUN" -> AppViewMode.RUN
                     "NETWORK" -> AppViewMode.NETWORK
-                    else -> AppViewMode.CHAT
+                    "CHAT" -> AppViewMode.CHAT
+                    else -> AppViewMode.ARCHER
                 }
             }
             // The page overview: a card per page, opened from the switcher's pill or the overview pill
@@ -187,11 +190,16 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            var previousViewMode by remember { mutableStateOf(AppViewMode.CHAT) }
+            var previousViewMode by remember { mutableStateOf(AppViewMode.ARCHER) }
 
             LaunchedEffect(requestedMode) {
                 requestedMode?.let { mode ->
                     when (mode) {
+                        "ARCHER" -> {
+                            previousViewMode = currentViewMode
+                            currentViewMode = AppViewMode.ARCHER
+                        }
+
                         "IDE" -> {
                             previousViewMode = currentViewMode
                             currentViewMode = AppViewMode.IDE
@@ -427,9 +435,9 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     } else {
-                        BackHandler(enabled = currentViewMode != AppViewMode.CHAT && currentViewMode != AppViewMode.BROWSER) {
+                        BackHandler(enabled = currentViewMode != AppViewMode.ARCHER && currentViewMode != AppViewMode.BROWSER) {
                             currentViewMode =
-                                if (previousViewMode != currentViewMode && previousViewMode != AppViewMode.BROWSER) previousViewMode else AppViewMode.CHAT
+                                if (previousViewMode != currentViewMode && previousViewMode != AppViewMode.BROWSER && previousViewMode != AppViewMode.ARCHER) previousViewMode else AppViewMode.ARCHER
                         }
 
                         val terminalSessions by ai.antigem.data.local.LocalTerminalManager.sessions.collectAsState()
@@ -457,6 +465,38 @@ class MainActivity : ComponentActivity() {
                             ai.antigem.ui.components.LocalAppFocusCoordinator provides focusCoordinator
                         ) {
                             Box(modifier = Modifier.fillMaxSize()) {
+                                // Archer AI: 3D Holographic Particle Globe & Omni-Agent Command Screen (Main / Front Screen)
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            val isVisible = currentViewMode == AppViewMode.ARCHER
+                                            alpha = if (isVisible) 1f else 0f
+                                            translationX = if (isVisible) 0f else -20000f
+                                        }
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.ARCHER)
+                                ) {
+                                    ai.antigem.archer.ui.ArcherCommandScreen(
+                                        onNavigateToIde = {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.IDE
+                                        },
+                                        onNavigateToChat = {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.CHAT
+                                        },
+                                        onNavigateToTerminal = {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.TERMINAL
+                                        },
+                                        onNavigateToBrowser = {
+                                            previousViewMode = currentViewMode
+                                            currentViewMode = AppViewMode.BROWSER
+                                        },
+                                        chatViewModel = chatViewModel
+                                    )
+                                }
+
                                 // Persistent Chat Screen (Never destroyed on toggle)
                                 Box(
                                     modifier = Modifier
