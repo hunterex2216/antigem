@@ -1,10 +1,14 @@
 package ai.antigem
 
+import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -347,6 +351,30 @@ class MainActivity : ComponentActivity() {
 
             var showPermissionsDialog by remember {
                 mutableStateOf(!ai.antigem.ui.components.PermissionUtils.hasNotificationPermission(context))
+            }
+
+            // Archer AI: Live Screen Capture (MediaProjection) launcher
+            val archerScreenCaptureLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.StartActivityForResult()
+            ) { result ->
+                if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+                    ai.antigem.archer.PermanentScreenCaptureService.startWithProjectionGrant(
+                        context,
+                        result.resultCode,
+                        result.data!!
+                    )
+                }
+            }
+            LaunchedEffect(Unit) {
+                ai.antigem.archer.ScreenCaptureSessionBus.permissionRequestEvents.collect {
+                    try {
+                        val projectionManager =
+                            context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? android.media.projection.MediaProjectionManager
+                        projectionManager?.let { pm ->
+                            archerScreenCaptureLauncher.launch(pm.createScreenCaptureIntent())
+                        }
+                    } catch (_: Exception) {}
+                }
             }
 
             var isInstalledState by remember {
@@ -975,6 +1003,9 @@ class MainActivity : ComponentActivity() {
 
                                 // Jarvis: voice orb (only when Jarvis is turned on in Settings)
                                 ai.antigem.ui.jarvis.JarvisOverlay()
+
+                                // Archer AI: 3D Holographic Particle Globe & Multimodal Live HUD
+                                ai.antigem.archer.ui.ArcherMultimodalHudHost()
 
                                 // questions only the user may answer (Jarvis' looser approval modes, the AI reply language…)
                                 ai.antigem.ui.components.UserConfirmHost()

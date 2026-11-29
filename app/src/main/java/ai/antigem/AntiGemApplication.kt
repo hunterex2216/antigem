@@ -102,6 +102,11 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory {
         // the normal APK installed over the chroot one: back to AntiGem's environment (the chroot can't run here)
         ai.antigem.data.local.chroot.ChrootManager.leaveIfNotInThisBuild(this)
         ai.antigem.data.ssh.SshSessionFactory.init(this)
+        // Archer AI: start local MCP server on 127.0.0.1:1236 and auto-wire into mcp_config.json
+        Thread {
+            ai.antigem.archer.ArcherMultimodalMcpServer.start(this)
+            ai.antigem.archer.ArcherMultimodalConfig.ensureAutoWired(this)
+        }.start()
         // Connect to PC: the paired PCs and the one in use (AuthPreferences reads the latter on its own too)
         ai.antigem.data.pc.PcConnect.init(this)
         // the cloud project new Antigravity chats start in (Remote Agents), before the first chat is created

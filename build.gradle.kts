@@ -5,3 +5,9 @@ plugins {
   alias(libs.plugins.kotlin.serialization) apply false
   alias(libs.plugins.wire) apply false
 }
+
+tasks.register("assembleTermuxDebug") {
+  dependsOn(":app:assembleTermuxDebug")
+  description = "Builds the Termux debug APK"
+  group = "build"
+}

@@ -225,6 +225,10 @@ fun JarvisPanel(onTalk: () -> Unit, onNoticeAction: (String) -> Unit, floating: 
 
             // ---- shortcuts
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                FooterButton("Archer 3D Live HUD", Cyan) {
+                    close()
+                    ai.antigem.archer.ui.ArcherMultimodalHudHostState.show()
+                }
                 FooterButton(L.jarvis.panel.newJarvisChat) {
                     close()
                     JarvisController.startTextChat()?.let { JarvisController.showProblem(it) }

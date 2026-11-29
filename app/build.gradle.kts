@@ -313,6 +313,12 @@ dependencies {
   implementation(libs.androidx.datastore.preferences)
   implementation("com.telemetrydeck:kotlin-sdk:6.0.1")
 
+  // Archer AI Multimodal CameraX
+  implementation(libs.androidx.camera.core)
+  implementation(libs.androidx.camera.camera2)
+  implementation(libs.androidx.camera.lifecycle)
+  implementation(libs.androidx.camera.view)
+
   // Image Loading (Coil for Markdown Images and IDE Asset Viewer)
   implementation("io.coil-kt:coil-compose:2.7.0")
   implementation("io.coil-kt:coil-svg:2.7.0")
@@ -1021,6 +1027,12 @@ androidComponents {
             variant.sources.assets?.addGeneratedSourceDirectory(engineAsset, NetcapAssetTask::outputDir)
         }
     }
+}
+
+tasks.register("assembleTermuxDebug") {
+    dependsOn("assembleDebug")
+    description = "Assembles Termux debug build of AntiGem"
+    group = "build"
 }
 
 // A strict JSON reader for version.json: unlike a lenient parser it stops at what the phones' org.json or CI's Python

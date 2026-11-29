@@ -304,7 +304,11 @@ private fun OrbLayer(
                             )
                         }
                         .pointerInput(Unit) {
-                            detectTapGestures(onTap = { onTap() }, onLongPress = { JarvisController.panelOpen.value = true })
+                            detectTapGestures(
+                                onTap = { onTap() },
+                                onDoubleTap = { ai.antigem.archer.ui.ArcherMultimodalHudHostState.toggle() },
+                                onLongPress = { JarvisController.panelOpen.value = true }
+                            )
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -721,30 +725,18 @@ fun SiriWaves(phase: Phase, level: Float, modifier: Modifier = Modifier) {
 }
 
 /**
- * The idle orb: Jarvis' robot face on a small glass disc (still: nothing animates while idle). Running tasks show as violet
- * arcs around it, something that needs the user as an amber dot.
+ * The idle orb: 3D Holographic Particle Globe resting on the screen edge.
  */
 @Composable
 fun IdleOrb(size: Dp, activeTasks: Int, attention: Boolean) {
-    Canvas(Modifier.size(size)) {
-        val c = Offset(this.size.width / 2, this.size.height / 2)
-        val r = this.size.minDimension / 2
-        drawCircle(Color.Black.copy(alpha = 0.28f), radius = r, center = c.copy(y = c.y + r * 0.08f))
-        drawCircle(Brush.radialGradient(listOf(Color(0xF0182640), Color(0xF00A0F1C)), c, r), radius = r * 0.96f, center = c)
-        drawCircle(Cyan.copy(alpha = 0.5f), radius = r * 0.92f, center = c, style = Stroke(width = r * 0.06f))
-        drawJarvisBot(c, r * 1.32f, Cyan)
-        if (activeTasks > 0) {
-            val sweep = (360f / activeTasks.coerceAtMost(4)) - 14f
-            for (i in 0 until activeTasks.coerceAtMost(4)) {
-                drawArc(
-                    Violet, startAngle = -90f + i * (sweep + 14f) + 7f, sweepAngle = sweep, useCenter = false,
-                    topLeft = Offset(c.x - r * 0.92f, c.y - r * 0.92f), size = Size(r * 1.84f, r * 1.84f), style = Stroke(width = r * 0.1f, cap = StrokeCap.Round)
-                )
-            }
-        }
-        if (attention) {
-            drawCircle(Color(0xFF0A0F1C), radius = r * 0.27f, center = Offset(c.x + r * 0.7f, c.y - r * 0.7f))
-            drawCircle(Amber, radius = r * 0.2f, center = Offset(c.x + r * 0.7f, c.y - r * 0.7f))
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        ai.antigem.archer.ui.FloatingGlobe3DOrb(
+            size = size,
+            isActiveVoice = false,
+            rmsLevel = 0f
+        )
+        if (activeTasks > 0 || attention) {
+            TaskBadge(size, activeTasks, attention)
         }
     }
 }
@@ -762,8 +754,8 @@ internal fun TaskBadge(orb: Dp, count: Int, attention: Boolean) {
 }
 
 /**
- * The active orb: halo rings that follow the level around Jarvis' face. Listening: the eyes widen with your voice;
- * speaking: the mouth moves with Jarvis' voice; thinking: the eyes glance around and an arc spins.
+ * The active orb: 3D Holographic Particle Globe animated with spherical harmonics,
+ * dynamic audio waveform, and rotating HUD rings.
  */
 @Composable
 fun JarvisOrb(phase: Phase, level: Float, size: Dp) {
@@ -771,36 +763,19 @@ fun JarvisOrb(phase: Phase, level: Float, size: Dp) {
         IdleOrb(size, 0, false)
         return
     }
-    val t = rememberInfiniteTransition(label = "orb")
-    val spin by t.animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "spin")
-    val breathe by t.animateFloat(0.92f, 1.08f, infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "breathe")
-    val glance by t.animateFloat(-1f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "glance")
+    val isSpeaking = phase == Phase.SPEAKING
+    val isListening = phase == Phase.LISTENING
+    val isThinking = phase == Phase.THINKING
     val smooth by animateFloatAsState(level, tween(90), label = "level")
-    val color = accentOf(phase)
-    Canvas(Modifier.size(size)) {
-        val c = Offset(this.size.width / 2, this.size.height / 2)
-        val r = this.size.minDimension / 2
-        val grow = when (phase) {
-            Phase.LISTENING, Phase.SPEAKING -> 1f + smooth * 0.35f
-            else -> breathe
-        }
-        drawCircle(Color(0xE60A0F1C), radius = r, center = c)
-        for (i in 1..3) {
-            drawCircle(color.copy(alpha = (0.2f - i * 0.05f).coerceAtLeast(0.03f)), radius = (r * (0.62f + i * 0.12f) * grow).coerceAtMost(r), center = c)
-        }
-        drawCircle(color.copy(alpha = 0.55f), radius = r * 0.93f, center = c, style = Stroke(width = r * 0.05f))
-        drawJarvisBot(
-            c, r * 1.3f, color,
-            lookX = if (phase == Phase.THINKING) glance else 0f,
-            mouth = if (phase == Phase.SPEAKING) smooth else 0f,
-            eyeGrow = if (phase == Phase.LISTENING) 1f + smooth * 0.35f else 1f
+
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        ai.antigem.archer.ui.FloatingGlobe3DOrb(
+            size = size,
+            isActiveVoice = isSpeaking || isListening || isThinking,
+            isSpeaking = isSpeaking,
+            isListening = isListening,
+            isThinking = isThinking,
+            rmsLevel = smooth
         )
-        if (phase == Phase.THINKING) {
-            drawArc(
-                Color.White.copy(alpha = 0.9f), startAngle = spin, sweepAngle = 110f, useCenter = false,
-                topLeft = Offset(c.x - r * 0.86f, c.y - r * 0.86f), size = Size(r * 1.72f, r * 1.72f),
-                style = Stroke(width = r * 0.07f, cap = StrokeCap.Round)
-            )
-        }
     }
 }
