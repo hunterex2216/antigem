@@ -93,9 +93,6 @@ import kotlinx.coroutines.launch
 
 private val CyberBgColor = Color(0xFF030A07)
 private val CyberSurfaceColor = Color(0xFF08140E)
-private val MatrixGreen = Color(0xFF00FFA3)
-private val CyberCyan = Color(0xFF00E5FF)
-private val PulseRose = Color(0xFFFF4D8D)
 private val WarningAmber = Color(0xFFFFB300)
 
 /**
@@ -268,7 +265,7 @@ fun ArcherCommandScreen(
                 )
 
                 // 4. Center 3D Holographic Particle Globe Stage with Node Pills
-                JarvisParticleGlobeStage(
+                JarvisCircuitAndGlobeStage(
                     isSpeaking = liveState.isAudioPlaying,
                     isListening = liveState.isMicRecording && !liveState.isAudioPlaying,
                     isThinking = liveState.isThinking,
@@ -287,7 +284,7 @@ fun ArcherCommandScreen(
                     onStopClick = {
                         if (liveState.isLiveActive) scope.launch { liveService.stopLiveSession() }
                     },
-                    onToggleTts = { liveService.toggleSpeakerMute() },
+                    onToggleTts = { liveService.toggleSpeaker() },
                     onOpenApiKeyClick = { showApiKeySheet = true }
                 )
 
@@ -296,7 +293,7 @@ fun ArcherCommandScreen(
                     liveState = liveState,
                     screenShareActive = screenCaptureState.hasMediaProjectionGrant,
                     onToggleLive = toggleLiveSession,
-                    onToggleMic = { liveService.toggleMicRecording() },
+                    onToggleMic = { liveService.toggleMic() },
                     onToggleScreen = toggleScreenShare,
                     onOpenHub = { showApiKeySheet = true }
                 )
@@ -325,7 +322,7 @@ fun ArcherCommandScreen(
                             .border(1.5.dp, if (liveState.isMicRecording) PulseRose else MatrixGreen, CircleShape)
                             .clickable {
                                 if (liveState.isLiveActive) {
-                                    liveService.toggleMicRecording()
+                                    liveService.toggleMic()
                                 } else {
                                     toggleLiveSession()
                                 }
@@ -431,16 +428,18 @@ fun ArcherCommandScreen(
 
         // Modals & Sheets
         if (showApiKeySheet) {
-            MultimodalLiveApiHubSheet(
-                liveState = liveState,
-                onDismiss = { showApiKeySheet = false },
-                onSaveApiKey = { k ->
-                    liveService.setCustomApiKey(k)
-                    JarvisPreferences.pref("tts_api_key", "").let { }
-                },
-                onSelectVoicePreset = { v -> liveService.updateVoicePreset(v) },
-                onSelectPersonality = { p -> liveService.updatePersonality(p) }
-            )
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.BottomCenter
+            ) {
+                MultimodalLiveApiHubSheet(
+                    currentApiKey = liveService.getEffectiveApiKey(),
+                    onSaveApiKey = { k ->
+                        liveService.saveUserApiKey(k)
+                    },
+                    onDismiss = { showApiKeySheet = false }
+                )
+            }
         }
     }
 }

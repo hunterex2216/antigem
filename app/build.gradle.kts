@@ -102,7 +102,6 @@ plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
-  alias(libs.plugins.wire)
 }
 
 // The CPU the APK is built for. The normal build is arm64 (phones); `-Pabi=x86_64` makes the x86_64 one (emulators,
@@ -116,13 +115,22 @@ val isX86 = targetAbi == "x86_64"
 // chroot one carries it: `-Pchroot=true` (AntiGem-v<version>-chroot.apk). The x86_64 APK always has it (there is one
 // x86_64 APK). Without the flag debug builds have it and release builds don't; `-Pchroot=false` leaves it out of debug
 // builds too (to see the normal build's "Get the chroot build" page).
+// Detect whether Go and xz are available on PATH before scheduling Go binary build tasks.
+val pathDirs = providers.environmentVariable("PATH").orNull
+    ?.split(File.pathSeparatorChar)
+    ?.map(::File)
+    ?: emptyList()
+val hasGoToolchain: Boolean =
+    pathDirs.any { File(it, "go").let { f -> f.isFile && f.canExecute() } } &&
+    pathDirs.any { File(it, "xz").let { f -> f.isFile && f.canExecute() } }
+
 val chrootProp = (findProperty("chroot") as String?)?.trim()?.lowercase()?.ifEmpty { null }
 require(chrootProp == null || chrootProp == "true" || chrootProp == "false") { "-Pchroot must be true or false, not $chrootProp" }
-fun hasChroot(buildType: String): Boolean = isX86 || when (chrootProp) {
+fun hasChroot(buildType: String): Boolean = hasGoToolchain && (isX86 || when (chrootProp) {
     "true" -> true
     "false" -> false
     else -> buildType == "debug"
-}
+})
 // The Network Interceptor engine (../netcap, Go, ~7.5 MB) is downloaded by the app the first time it is used, so most
 // users never carry it. netcap/release.json has its version; the release workflow (scripts/netcap_release/netcap_release.sh
 // ci) publishes netcap-v<version> when it's new and writes the SHA-256 of the published files into the file before the
@@ -158,7 +166,6 @@ val apkSuffix = when {
 android {
     namespace = "ai.antigem"
     compileSdk = 37
-    compileSdkMinor = 1
     defaultConfig {
         applicationId = "ai.antigem"
         minSdk = 24
@@ -188,6 +195,12 @@ android {
     if (isBetaBuild) sourceSets.getByName("release").res.srcDir("src/beta/res")
 
     signingConfigs {
+        create("debugConfig") {
+            storeFile = file("${rootDir}/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             storeFile = file("release.jks")
             storePassword = "123456"
@@ -200,6 +213,7 @@ android {
     // release (ai.antigem) 1236/1237/8767, debug (ai.antidev, see androidComponents below) 1238/1239/8768
     buildTypes {
         debug {
+            signingConfig = signingConfigs.getByName("debugConfig")
             buildConfigField("int", "BRIDGE_PORT", "1238")
             buildConfigField("int", "HUB_PORT", "1239")
             buildConfigField("int", "BROWSER_MCP_PORT", "8768")
@@ -221,10 +235,7 @@ android {
         }
     }
 
-    base {
-        // antiGem, antiGem-chroot or antiGem-x86_64
-        archivesName.set("antiGem$apkSuffix")
-    }
+    // Keep default APK output filename (app-debug.apk) for AI Studio emulator compatibility
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -273,6 +284,9 @@ android {
 
 kotlin {
     jvmToolchain(21)
+    compilerOptions {
+        freeCompilerArgs.add("-Xbackend-threads=2")
+    }
 }
 
 dependencies {
@@ -364,7 +378,8 @@ dependencies {
   androidTestImplementation(libs.androidx.test.runner)
   androidTestImplementation(libs.androidx.test.espresso.core)
 
-  // Wire Protobuf & gRPC runtime
+  // Wire Protobuf & gRPC runtime + precompiled proto module
+  implementation(project(":protos"))
   implementation(libs.wire.runtime)
   implementation(libs.wire.grpc.client)
 
@@ -378,16 +393,6 @@ configurations.all {
   resolutionStrategy {
     force("com.squareup.okhttp3:okhttp:4.12.0")
     force("com.squareup.okhttp3:okhttp-android:4.12.0")
-  }
-}
-
-wire {
-  sourcePath {
-    srcDir("src/main/proto")
-  }
-  kotlin {
-    rpcRole = "client"
-    rpcCallStyle = "suspending"
   }
 }
 
@@ -541,7 +546,10 @@ val copyScriptsToAssets = tasks.register<Copy>("copyScriptsToAssets") {
 }
 
 tasks.named("preBuild") {
-  dependsOn(compressAgyIdeBridge, deleteLegacyNetcapAsset, deleteLegacyLinuxBridgeAsset, copyScriptsToAssets)
+  dependsOn(deleteLegacyNetcapAsset, deleteLegacyLinuxBridgeAsset, copyScriptsToAssets)
+  if (hasGoToolchain) {
+    dependsOn(compressAgyIdeBridge)
+  }
 }
 
 
@@ -1002,12 +1010,14 @@ androidComponents {
         // must have ai.antigem paths). Remove `&& !isX86` once that rootfs is hosted.
         if (variant.buildType == "debug" && !isX86) variant.applicationId.set("ai.antidev")
 
-        val amBuildType = if (variant.buildType == "release") "release" else "debug"
-        val termuxAm = tasks.register<TermuxAmAssetTask>("termuxAm${variant.name.replaceFirstChar { it.uppercase() }}") {
-            dependsOn(":termux-am:assemble${amBuildType.replaceFirstChar { it.uppercase() }}")
-            apkDir.set(project(":termux-am").layout.buildDirectory.dir("outputs/apk/$amBuildType"))
+        if (rootProject.file("termux-am/app/src/main/AndroidManifest.xml").exists()) {
+            val amBuildType = if (variant.buildType == "release") "release" else "debug"
+            val termuxAm = tasks.register<TermuxAmAssetTask>("termuxAm${variant.name.replaceFirstChar { it.uppercase() }}") {
+                dependsOn(":termux-am:assemble${amBuildType.replaceFirstChar { it.uppercase() }}")
+                apkDir.set(project(":termux-am").layout.buildDirectory.dir("outputs/apk/$amBuildType"))
+            }
+            variant.sources.assets?.addGeneratedSourceDirectory(termuxAm, TermuxAmAssetTask::outputDir)
         }
-        variant.sources.assets?.addGeneratedSourceDirectory(termuxAm, TermuxAmAssetTask::outputDir)
 
         // the Ubuntu chroot's Linux bridge: only in the builds with the chroot (the -chroot and x86_64 APKs, debug)
         if (hasChroot(variant.buildType ?: "release")) {
@@ -1019,7 +1029,7 @@ androidComponents {
         }
 
         // the Network Interceptor engine: packed only into the builds that don't download it (debug by default)
-        if (bundlesNetcap(variant.buildType ?: "release")) {
+        if (hasGoToolchain && bundlesNetcap(variant.buildType ?: "release")) {
             val engineAsset = tasks.register<NetcapAssetTask>("netcapAsset${variant.name.replaceFirstChar { it.uppercase() }}") {
                 dependsOn(buildNetcap)
                 rawEngine.set(netcapRaw)

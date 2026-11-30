@@ -1213,10 +1213,10 @@ class TrajectoryEngine {
                         ai.antigem.data.media.InlineMediaStore.storedDataUri("data:$mime;base64,$imageBase64")
                     }
                     genImg?.generated_media?.uri?.isNotBlank() == true -> {
-                        genImg.generated_media.uri
+                        genImg.generated_media?.uri.orEmpty()
                     }
                     genImg?.generated_image?.uri?.isNotBlank() == true -> {
-                        genImg.generated_image.uri
+                        genImg.generated_image?.uri.orEmpty()
                     }
                     else -> ""
                 }
