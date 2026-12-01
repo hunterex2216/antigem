@@ -393,29 +393,29 @@ object BuiltInThemes {
     /** Archer AI's Cyber-Obsidian & Electric Cyan/Matrix Green Command Theme */
     private fun archerCyber(): AppTheme {
         val m = mutableMapOf(
-            "background" to 0xFF080C18, "surface" to 0xFF10172A, "card" to 0xFF141D33, "surface_variant" to 0xFF19233C,
-            "on_background" to 0xFFEAF0FF, "on_surface" to 0xFFEAF0FF, "on_surface_variant" to 0xFFB0C0E0, "text_secondary" to 0xFFB0C0E0,
-            "primary" to 0xFF00E5FF, "on_primary" to 0xFF002026, "primary_container" to 0xFF003844, "on_primary_container" to 0xFFB8F8FF,
-            "secondary" to 0xFF8C62FF, "on_secondary" to 0xFF15003D, "secondary_container" to 0xFF28175A, "on_secondary_container" to 0xFFE5DEFF,
+            "background" to 0xFF020B06, "surface" to 0xFF06160E, "card" to 0xFF0A2418, "surface_variant" to 0xFF0E2B1E,
+            "on_background" to 0xFFE8FFF4, "on_surface" to 0xFFE8FFF4, "on_surface_variant" to 0xFF9AC9B5, "text_secondary" to 0xFF9AC9B5,
+            "primary" to 0xFF00FFA3, "on_primary" to 0xFF02160C, "primary_container" to 0xFF083A24, "on_primary_container" to 0xFFB8FFE2,
+            "secondary" to 0xFF00E5FF, "on_secondary" to 0xFF002026, "secondary_container" to 0xFF003844, "on_secondary_container" to 0xFFB8F8FF,
             "tertiary" to 0xFFFF4D8D, "on_tertiary" to 0xFF330016, "tertiary_container" to 0xFF4C112B, "on_tertiary_container" to 0xFFFFD9E3,
-            "accent_alt" to 0xFF8C62FF, "inverse_primary" to 0xFF00E5FF,
-            "success" to 0xFF00E676, "warning" to 0xFFFFB300, "danger" to 0xFFFF1744, "info" to 0xFF00E5FF,
-            "surface_container_lowest" to 0xFF03050B, "surface_container_low" to 0xFF080C18, "surface_container" to 0xFF141D33,
-            "surface_container_high" to 0xFF1A2642, "surface_container_highest" to 0xFF223052,
-            "outline" to 0xFF344568, "outline_variant" to 0xFF1F2B45, "border" to 0xFF1F2B45, "fill" to 0xFF162035,
-            "user_bubble" to 0xFF1A2642, "thinking_bg" to 0xFF0D1424, "warning_container" to 0xFF3D2B00,
-            "inverse_surface" to 0xFFEAF0FF, "inverse_on_surface" to 0xFF080C18,
+            "accent_alt" to 0xFF00E5FF, "inverse_primary" to 0xFF00FFA3,
+            "success" to 0xFF00FFA3, "warning" to 0xFFFFB300, "danger" to 0xFFFF4D8D, "info" to 0xFF00E5FF,
+            "surface_container_lowest" to 0xFF010603, "surface_container_low" to 0xFF04140B, "surface_container" to 0xFF081F14,
+            "surface_container_high" to 0xFF0E2B1E, "surface_container_highest" to 0xFF153929,
+            "outline" to 0xFF1D4D37, "outline_variant" to 0xFF123525, "border" to 0xFF143C29, "fill" to 0xFF0B2519,
+            "user_bubble" to 0xFF0B2B1E, "thinking_bg" to 0xFF05150D, "warning_container" to 0xFF3D2B00,
+            "inverse_surface" to 0xFFE8FFF4, "inverse_on_surface" to 0xFF020B06,
             "accent_indigo" to 0xFF8C62FF, "accent_teal" to 0xFF00FFA3, "accent_pink" to 0xFFFF4D8D,
-            "code_bg" to 0xFF060913, "code_text" to 0xFFEAF0FF,
+            "code_bg" to 0xFF03100A, "code_text" to 0xFFE8FFF4,
             "syntax_keyword" to 0xFF00E5FF, "syntax_type" to 0xFF00FFA3, "syntax_string" to 0xFF69F0AE, "syntax_number" to 0xFFFFAB40,
-            "syntax_comment" to 0xFF5C6B8A, "syntax_function" to 0xFF8C62FF, "syntax_annotation" to 0xFFFF4D8D,
-            "syntax_punctuation" to 0xFFB0C0E0, "syntax_tag" to 0xFF8C62FF, "syntax_attribute" to 0xFF00FFA3,
-            "editor_bg" to 0xFF060913, "editor_panel" to 0xFF0C1222, "editor_text" to 0xFFEAF0FF, "editor_muted" to 0xFF5C6B8A,
-            "editor_border" to 0xFF1F2B45, "editor_selection" to 0xFF003844, "editor_line" to 0xFF0F172A,
-            "terminal_bg" to 0xFF04060D, "terminal_fg" to 0xFF00FFA3, "terminal_cursor" to 0xFF00E5FF
+            "syntax_comment" to 0xFF56806D, "syntax_function" to 0xFF00E5FF, "syntax_annotation" to 0xFFFF4D8D,
+            "syntax_punctuation" to 0xFF9AC9B5, "syntax_tag" to 0xFF00FFA3, "syntax_attribute" to 0xFF00E5FF,
+            "editor_bg" to 0xFF03100A, "editor_panel" to 0xFF061A11, "editor_text" to 0xFFE8FFF4, "editor_muted" to 0xFF56806D,
+            "editor_border" to 0xFF143C29, "editor_selection" to 0xFF083A24, "editor_line" to 0xFF0A2418,
+            "terminal_bg" to 0xFF020A06, "terminal_fg" to 0xFF00FFA3, "terminal_cursor" to 0xFF00E5FF
         )
         ThemeTokens.derive(m, m.keys.toSet(), true)
-        return AppTheme(id = "archer_cyber", name = "Archer Cyber", dark = true, builtIn = true, about = "Archer AI's Cyber-Obsidian & Electric Cyan Command Center", colors = m)
+        return AppTheme(id = "archer_cyber", name = "AI-DUBER Cyber", dark = true, builtIn = true, about = "AI-DUBER Cyber-Emerald & Electric Cyan Command Center", colors = m)
     }
 
     /**
