@@ -210,6 +210,29 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val isAgentStreaming by chatViewModel.isStreaming.collectAsState()
+            var wasAgentStreaming by remember { mutableStateOf(false) }
+            LaunchedEffect(isAgentStreaming) {
+                if (wasAgentStreaming && !isAgentStreaming) {
+                    if (ai.antigem.archer.MultimodalAgentBridge.consumePendingVoiceReply()) {
+                        val lastReply = chatViewModel.messages.value
+                            .lastOrNull { it.role == ai.antigem.domain.model.MessageRole.ASSISTANT && it.content.isNotBlank() }
+                            ?.content
+                            .orEmpty()
+                        val cleaned = lastReply
+                            .replace(Regex("```[\\s\\S]*?```"), " কোড এডিটরে লেখা হয়েছে। ")
+                            .replace(Regex("[#*`>]+"), " ")
+                            .replace(Regex("\\s+"), " ")
+                            .trim()
+                            .take(360)
+                        if (cleaned.isNotBlank()) {
+                            ai.antigem.archer.MultimodalAgentBridge.speakViaMultimodal(cleaned)
+                        }
+                    }
+                }
+                wasAgentStreaming = isAgentStreaming
+            }
+
             LaunchedEffect(requestedMode) {
                 requestedMode?.let { mode ->
                     when (mode) {

@@ -509,6 +509,35 @@ class MultimodalLiveService(
                         val vision = FastVisionRouter.captureScreen(mode)
                         vision.toJson(includeBase64Field = false)
                     }
+                    "android_action" -> {
+                        val action = args.optString("action", "").lowercase()
+                        val acc = ai.antigem.data.automation.AutomationAccessibilityService.instance
+                        if (acc == null) {
+                            JSONObject().put("status", "error").put("reason", "Accessibility service is not enabled")
+                        } else {
+                            val ok = when (action) {
+                                "back" -> acc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+                                "home" -> acc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+                                "tap" -> {
+                                    val x = args.optInt("x", 540).toFloat()
+                                    val y = args.optInt("y", 1000).toFloat()
+                                    val path = android.graphics.Path().apply { moveTo(x, y) }
+                                    acc.gesture(path, 60L)
+                                }
+                                "swipe" -> {
+                                    val x = args.optInt("x", 540).toFloat()
+                                    val y = args.optInt("y", 1400).toFloat()
+                                    val path = android.graphics.Path().apply {
+                                        moveTo(x, y)
+                                        lineTo(x, (y - 600f).coerceAtLeast(100f))
+                                    }
+                                    acc.gesture(path, 320L)
+                                }
+                                else -> false
+                            }
+                            JSONObject().put("status", if (ok) "ok" else "failed").put("action", action)
+                        }
+                    }
                     else -> JSONObject().put("status", "ok")
                 }
 

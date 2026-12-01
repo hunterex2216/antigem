@@ -58,10 +58,20 @@ object MultimodalAgentBridge {
     private val _agentDispatches = MutableSharedFlow<AgentTaskDispatch>(extraBufferCapacity = 16)
     val agentDispatches: SharedFlow<AgentTaskDispatch> = _agentDispatches.asSharedFlow()
 
+    @Volatile
+    private var pendingVoiceReplyCount: Int = 0
+
     fun dispatchToAgent(task: String, mode: String = "async_task", isCoding: Boolean = false) {
         val clean = task.trim()
         if (clean.isBlank()) return
+        pendingVoiceReplyCount = (pendingVoiceReplyCount + 1).coerceAtMost(10)
         _agentDispatches.tryEmit(AgentTaskDispatch(task = clean, mode = mode, isCoding = isCoding))
+    }
+
+    fun consumePendingVoiceReply(): Boolean {
+        if (pendingVoiceReplyCount <= 0) return false
+        pendingVoiceReplyCount--
+        return true
     }
 
     @Volatile

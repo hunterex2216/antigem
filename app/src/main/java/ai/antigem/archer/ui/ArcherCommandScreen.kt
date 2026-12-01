@@ -81,11 +81,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import ai.antigem.archer.AgentPersonalityPreset
+import ai.antigem.archer.AgentVoicePreset
 import ai.antigem.archer.FastVisionRouter
 import ai.antigem.archer.JarvisNodeModal
 import ai.antigem.archer.MultimodalAgentBridge
 import ai.antigem.archer.MultimodalLiveSessionState
 import ai.antigem.archer.PermanentScreenCaptureService
+import ai.antigem.archer.PrivateSpaceVault
 import ai.antigem.archer.ScreenCaptureSessionBus
 import ai.antigem.archer.SmartRoutinesEngine
 import ai.antigem.archer.VoiceBiometricsEngine
@@ -125,6 +128,8 @@ fun ArcherCommandScreen(
     var showAntiGemHubSheet by remember { mutableStateOf(false) }
     var showSmartRoutinesSheet by remember { mutableStateOf(false) }
     var showVoiceBiometricsSheet by remember { mutableStateOf(false) }
+    var showMemoryVaultSheet by remember { mutableStateOf(false) }
+    var showSoulSheet by remember { mutableStateOf(false) }
     var voiceBiometricsTab by remember { mutableStateOf(0) }
 
     val screenCaptureLauncher = rememberLauncherForActivityResult(
@@ -205,11 +210,13 @@ fun ArcherCommandScreen(
         }
     }
 
-    BackHandler(enabled = showApiKeySheet || showAntiGemHubSheet || showSmartRoutinesSheet || showVoiceBiometricsSheet) {
+    BackHandler(enabled = showApiKeySheet || showAntiGemHubSheet || showSmartRoutinesSheet || showVoiceBiometricsSheet || showMemoryVaultSheet || showSoulSheet) {
         showApiKeySheet = false
         showAntiGemHubSheet = false
         showSmartRoutinesSheet = false
         showVoiceBiometricsSheet = false
+        showMemoryVaultSheet = false
+        showSoulSheet = false
     }
 
     val hasApiKey = liveService.getEffectiveApiKey().isNotBlank()
@@ -313,8 +320,8 @@ fun ArcherCommandScreen(
                     onOpenNodeModal = { modal ->
                         when (modal) {
                             JarvisNodeModal.CHAT_AND_MESSAGES -> onNavigateToChat()
-                            JarvisNodeModal.SOUL_AND_WAKE -> onNavigateToIde()
-                            JarvisNodeModal.MEMORY_AND_IDS -> chatViewModel.requestViewMode("FILES")
+                            JarvisNodeModal.SOUL_AND_WAKE -> showSoulSheet = true
+                            JarvisNodeModal.MEMORY_AND_IDS -> showMemoryVaultSheet = true
                             JarvisNodeModal.SETTINGS_AND_PERMS -> showAntiGemHubSheet = true
                             JarvisNodeModal.MULTIMODAL_LIVE_API_HUB -> showApiKeySheet = true
                             else -> showAntiGemHubSheet = true
@@ -460,6 +467,42 @@ fun ArcherCommandScreen(
                     scope.launch { MultimodalAgentBridge.speakViaMultimodal(msg) }
                 },
                 onDismiss = { showVoiceBiometricsSheet = false }
+            )
+        }
+
+        // Memory & Private Vault Sheet
+        if (showMemoryVaultSheet) {
+            MemoryVaultSheet(
+                onOpenFiles = {
+                    showMemoryVaultSheet = false
+                    chatViewModel.requestViewMode("FILES")
+                },
+                onOpenNotes = {
+                    showMemoryVaultSheet = false
+                    chatViewModel.requestViewMode("NOTES")
+                },
+                onDismiss = { showMemoryVaultSheet = false }
+            )
+        }
+
+        // Soul, Voice & Personality Sheet
+        if (showSoulSheet) {
+            SoulAndVoiceSheet(
+                activeVoice = liveState.activeVoicePreset,
+                activePersonality = liveState.activePersonality,
+                onSelectVoice = { preset ->
+                    liveService.updateVoicePreset(preset)
+                    ai.antigem.MainActivity.showToast("ভয়েস সেট হয়েছে: ${preset.displayNameBn}")
+                },
+                onSelectPersonality = { preset ->
+                    liveService.updatePersonality(preset)
+                    ai.antigem.MainActivity.showToast("পারসোনালিটি সেট হয়েছে: ${preset.displayNameBn}")
+                },
+                onOpenIde = {
+                    showSoulSheet = false
+                    onNavigateToIde()
+                },
+                onDismiss = { showSoulSheet = false }
             )
         }
     }
@@ -1121,7 +1164,24 @@ private fun AntiGemEngineHubSheet(
             ) {
                 EngineHubTile("Browser", Icons.Default.Language, CyberCyan, onNavigateToBrowser, Modifier.weight(1f))
                 EngineHubTile("Files", Icons.Default.Folder, MatrixGreen, onNavigateToFiles, Modifier.weight(1f))
+                EngineHubTile("Notes", Icons.Default.AutoAwesome, PulseRose, onNavigateToNotes, Modifier.weight(1f))
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 EngineHubTile("API Key", Icons.Default.Key, WarningAmber, onOpenApiKey, Modifier.weight(1f))
+                val ctx = LocalContext.current
+                EngineHubTile(
+                    "Accessibility",
+                    Icons.Default.TouchApp,
+                    if (ai.antigem.data.automation.AutomationAccessibilityService.instance != null) MatrixGreen else PulseRose,
+                    {
+                        ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    },
+                    Modifier.weight(1f)
+                )
             }
         }
     }
@@ -1304,6 +1364,246 @@ private fun SmartRoutinesSheet(
                             fontSize = 10.sp,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MemoryVaultSheet(
+    onOpenFiles: () -> Unit,
+    onOpenNotes: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val vaultState by PrivateSpaceVault.state.collectAsState()
+    var pinInput by remember { mutableStateOf("") }
+    var statusMsg by remember { mutableStateOf("") }
+
+    androidx.compose.runtime.LaunchedEffect(context) {
+        PrivateSpaceVault.refreshState(context)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.65f))
+            .clickable { onDismiss() },
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(Color(0xFF06160F))
+                .border(1.5.dp, CyberCyan.copy(alpha = 0.75f), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .clickable(enabled = false) {}
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "MEMORY & PRIVATE VAULT",
+                color = CyberCyan,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 13.sp,
+                letterSpacing = 1.2.sp
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                EngineHubTile("AntiGem Files", Icons.Default.Folder, MatrixGreen, onOpenFiles, Modifier.weight(1f))
+                EngineHubTile("AntiGem Notes", Icons.Default.AutoAwesome, CyberCyan, onOpenNotes, Modifier.weight(1f))
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF0B2217))
+                    .border(1.dp, MatrixGreen.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = if (!vaultState.isPinConfigured) "প্রাইভেট ভল্ট সেটআপ করুন (AES-GCM)"
+                    else if (vaultState.isUnlocked) "ভল্ট আনলকড • ${vaultState.entries.size} টি সিক্রেট"
+                    else "ভল্ট লক করা আছে",
+                    color = MatrixGreen,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+                if (!vaultState.isUnlocked) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = pinInput,
+                            onValueChange = { pinInput = it },
+                            placeholder = { Text("PIN লিখুন (৪+ ডিজিট)", fontSize = 11.sp, color = Color(0xFF88B4A8)) },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MatrixGreen,
+                                unfocusedBorderColor = CyberCyan.copy(alpha = 0.45f),
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            color = MatrixGreen,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.clickable {
+                                val res = if (!vaultState.isPinConfigured) {
+                                    PrivateSpaceVault.setupVault(context, pinInput)
+                                } else {
+                                    PrivateSpaceVault.unlock(context, pinInput)
+                                }
+                                statusMsg = res.second
+                            }
+                        ) {
+                            Text(
+                                text = if (!vaultState.isPinConfigured) "SET" else "UNLOCK",
+                                color = Color(0xFF02140A),
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                            )
+                        }
+                    }
+                } else {
+                    Surface(
+                        color = PulseRose.copy(alpha = 0.2f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, PulseRose),
+                        modifier = Modifier.clickable {
+                            PrivateSpaceVault.lock()
+                            pinInput = ""
+                            statusMsg = "ভল্ট লক করা হয়েছে"
+                        }
+                    ) {
+                        Text(
+                            text = "LOCK VAULT",
+                            color = PulseRose,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 10.5.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+                if (statusMsg.isNotBlank()) {
+                    Text(text = statusMsg, color = CyberCyan, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SoulAndVoiceSheet(
+    activeVoice: AgentVoicePreset,
+    activePersonality: AgentPersonalityPreset,
+    onSelectVoice: (AgentVoicePreset) -> Unit,
+    onSelectPersonality: (AgentPersonalityPreset) -> Unit,
+    onOpenIde: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.65f))
+            .clickable { onDismiss() },
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(Color(0xFF06160F))
+                .border(1.5.dp, MatrixGreen.copy(alpha = 0.75f), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .clickable(enabled = false) {}
+                .padding(18.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "SOUL • VOICE & PERSONALITY",
+                    color = MatrixGreen,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp
+                )
+                Surface(
+                    color = CyberCyan.copy(alpha = 0.18f),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, CyberCyan),
+                    modifier = Modifier.clickable { onOpenIde() }
+                ) {
+                    Text(
+                        text = "</> CODE IDE",
+                        color = CyberCyan,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            Text(text = "Gemini Live Voice", color = CyberCyan, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AgentVoicePreset.entries.take(3).forEach { preset ->
+                    val selected = preset == activeVoice
+                    Surface(
+                        color = if (selected) MatrixGreen.copy(alpha = 0.22f) else Color(0xFF0B2217),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, if (selected) MatrixGreen else Color(0xFF1F4735)),
+                        modifier = Modifier.weight(1f).clickable { onSelectVoice(preset) }
+                    ) {
+                        Text(
+                            text = preset.liveVoiceName,
+                            color = if (selected) MatrixGreen else Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+
+            Text(text = "Agent Personality", color = CyberCyan, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+            AgentPersonalityPreset.entries.forEach { preset ->
+                val selected = preset == activePersonality
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) MatrixGreen.copy(alpha = 0.16f) else Color(0xFF0B2217))
+                        .border(1.dp, if (selected) MatrixGreen else Color(0xFF1F4735), RoundedCornerShape(12.dp))
+                        .clickable { onSelectPersonality(preset) }
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = preset.displayNameBn,
+                        color = if (selected) MatrixGreen else Color.White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                    if (selected) {
+                        Text(text = "ACTIVE ✓", color = MatrixGreen, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
                     }
                 }
             }
