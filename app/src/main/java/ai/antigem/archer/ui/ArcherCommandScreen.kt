@@ -487,14 +487,16 @@ fun ArcherCommandScreen(
 
         // Soul, Voice & Personality Sheet
         if (showSoulSheet) {
+            var selectedPersonality by remember { mutableStateOf(AgentPersonalityPreset.CORE_JARVIS_BOSS) }
             SoulAndVoiceSheet(
-                activeVoice = liveState.activeVoicePreset,
-                activePersonality = liveState.activePersonality,
+                activeVoice = AgentVoicePreset.fromIdOrVoiceName(liveState.activeVoiceName),
+                activePersonality = selectedPersonality,
                 onSelectVoice = { preset ->
                     liveService.updateVoicePreset(preset)
                     ai.antigem.MainActivity.showToast("ভয়েস সেট হয়েছে: ${preset.displayNameBn}")
                 },
                 onSelectPersonality = { preset ->
+                    selectedPersonality = preset
                     liveService.updatePersonality(preset)
                     ai.antigem.MainActivity.showToast("পারসোনালিটি সেট হয়েছে: ${preset.displayNameBn}")
                 },
@@ -1378,7 +1380,9 @@ private fun MemoryVaultSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val vaultState by PrivateSpaceVault.state.collectAsState()
+    val isPinConfigured by PrivateSpaceVault.isInitialized.collectAsState()
+    val isUnlocked by PrivateSpaceVault.isUnlocked.collectAsState()
+    val entries by PrivateSpaceVault.entries.collectAsState()
     var pinInput by remember { mutableStateOf("") }
     var statusMsg by remember { mutableStateOf("") }
 
@@ -1430,14 +1434,14 @@ private fun MemoryVaultSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = if (!vaultState.isPinConfigured) "প্রাইভেট ভল্ট সেটআপ করুন (AES-GCM)"
-                    else if (vaultState.isUnlocked) "ভল্ট আনলকড • ${vaultState.entries.size} টি সিক্রেট"
+                    text = if (!isPinConfigured) "প্রাইভেট ভল্ট সেটআপ করুন (AES-GCM)"
+                    else if (isUnlocked) "ভল্ট আনলকড • ${entries.size} টি সিক্রেট"
                     else "ভল্ট লক করা আছে",
                     color = MatrixGreen,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
                 )
-                if (!vaultState.isUnlocked) {
+                if (!isUnlocked) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1460,7 +1464,7 @@ private fun MemoryVaultSheet(
                             color = MatrixGreen,
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.clickable {
-                                val res = if (!vaultState.isPinConfigured) {
+                                val res = if (!isPinConfigured) {
                                     PrivateSpaceVault.setupVault(context, pinInput)
                                 } else {
                                     PrivateSpaceVault.unlock(context, pinInput)
@@ -1469,7 +1473,7 @@ private fun MemoryVaultSheet(
                             }
                         ) {
                             Text(
-                                text = if (!vaultState.isPinConfigured) "SET" else "UNLOCK",
+                                text = if (!isPinConfigured) "SET" else "UNLOCK",
                                 color = Color(0xFF02140A),
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 11.sp,
