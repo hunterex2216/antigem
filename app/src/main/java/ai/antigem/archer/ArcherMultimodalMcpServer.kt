@@ -46,7 +46,7 @@ object ArcherMultimodalMcpServer {
 
     private const val TAG = "ArcherMultimodalMcp"
     const val LOOPBACK_HOST = "127.0.0.1"
-    const val MCP_PORT = 1236
+    const val MCP_PORT = 1240
     private const val TOKEN_FILE_NAME = "mcp_token.txt"
     private const val PROTOCOL_VERSION = "2024-11-05"
     private const val MAX_HEADER_BYTES = 16 * 1024

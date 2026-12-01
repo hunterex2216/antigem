@@ -192,6 +192,24 @@ class MainActivity : ComponentActivity() {
             }
             var previousViewMode by remember { mutableStateOf(AppViewMode.ARCHER) }
 
+            LaunchedEffect(chatViewModel) {
+                ai.antigem.archer.MultimodalAgentBridge.agentDispatches.collect { dispatch ->
+                    val prompt = if (dispatch.mode == "direct_control") {
+                        "[DIRECT DEVICE CONTROL VIA ARCHER VOICE]\n" +
+                            "Execute this control request immediately and speak/confirm directly to the user using Archer Multimodal MCP (`multimodal_speak` / `multimodal_speak_and_listen`):\n" +
+                            dispatch.task
+                    } else {
+                        "[TASK DELEGATED FROM ARCHER VOICE]\n" +
+                            "Complete this task and update the user aloud using `multimodal_speak` when finished:\n" +
+                            dispatch.task
+                    }
+                    chatViewModel.sendMessage(prompt)
+                    if (dispatch.isCoding) {
+                        chatViewModel.requestViewMode("IDE")
+                    }
+                }
+            }
+
             LaunchedEffect(requestedMode) {
                 requestedMode?.let { mode ->
                     when (mode) {

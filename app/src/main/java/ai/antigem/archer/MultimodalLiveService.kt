@@ -342,7 +342,11 @@ class MultimodalLiveService(
                 put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", activeVoicePreset.liveVoiceName))))
             })
             val systemPrompt = (customPersonalityPrompt.ifBlank { activePersonality.systemPrompt }) +
-                "\n\nYou are Archer AI integrated into AntiGem Android. You speak natural Bengali and English aloud."
+                "\n\nYou are Archer AI, the voice and vision assistant front-end of AntiGem Android. You speak natural Bengali and English aloud.\n" +
+                "STRICT ROUTING RULES:\n" +
+                "1. NORMAL CHAT: For casual conversation, greetings, or general knowledge questions that do not require tools, files, coding, or phone actions, answer directly and naturally.\n" +
+                "2. AGENT TASKS (coding, files, Google Drive, terminal, browser, research, creating/editing anything): NEVER pretend to do the work yourself. Immediately call `delegate_to_antigem_agent` with `mode=\"async_task\"` (and `is_coding=true` if code/programming/file editing is involved), and tell the user briefly in Bengali: 'আচ্ছা অপেক্ষা করুন, আমি এন্টিজেম এজেন্টকে নির্দেশ দিচ্ছি। এজেন্ট ফিরে এসে রেসপন্স করলে আপনাকে আপডেট দিচ্ছি।'\n" +
+                "3. DEVICE / APP / UI CONTROL (tapping, swiping, opening apps, controlling phone settings, screen automation): Immediately call `delegate_to_antigem_agent` with `mode=\"direct_control\"` and `is_coding=false`. Do NOT give your own answer or instructions—hand over directly to the AntiGem agent and let the agent speak and respond through you."
             put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
             put("tools", JSONArray().put(JSONObject().put("functionDeclarations", buildLiveToolsDeclarations())))
             put("inputAudioTranscription", JSONObject())
@@ -351,6 +355,19 @@ class MultimodalLiveService(
     }.toString()
 
     private fun buildLiveToolsDeclarations(): JSONArray = JSONArray().apply {
+        put(JSONObject().apply {
+            put("name", "delegate_to_antigem_agent")
+            put("description", "Send any real task, coding request, Google Drive/file/terminal operation, or device/UI control command to the main AntiGem autonomous agent.")
+            put("parameters", JSONObject().apply {
+                put("type", "OBJECT")
+                put("properties", JSONObject().apply {
+                    put("task", JSONObject().put("type", "STRING").put("description", "Clear description of the user's request for the AntiGem agent."))
+                    put("mode", JSONObject().put("type", "STRING").put("description", "async_task for background/agent tasks, or direct_control for device/UI control."))
+                    put("is_coding", JSONObject().put("type", "BOOLEAN").put("description", "True if the task involves writing, editing, or viewing code."))
+                })
+                put("required", JSONArray().put("task").put("mode"))
+            })
+        })
         put(JSONObject().apply {
             put("name", "multimodal_see_screen")
             put("description", "Inspect the Android screen for visible UI elements, text, and visual content.")
@@ -425,9 +442,30 @@ class MultimodalLiveService(
                     }
                 }
 
+                val inputTranscription = serverContent.optJSONObject("inputTranscription")
+                if (inputTranscription != null) {
+                    val userText = inputTranscription.optString("text", "").trim()
+                    if (userText.isNotBlank()) {
+                        _state.value = _state.value.copy(userTranscript = userText)
+                        MultimodalAgentBridge.onUserPartialTranscript(userText)
+                    }
+                }
+
+                val outputTranscription = serverContent.optJSONObject("outputTranscription")
+                if (outputTranscription != null) {
+                    val aiText = outputTranscription.optString("text", "").trim()
+                    if (aiText.isNotBlank()) {
+                        _state.value = _state.value.copy(aiTranscript = aiText)
+                    }
+                }
+
                 val turnComplete = serverContent.optBoolean("turnComplete", false)
                 if (turnComplete) {
                     _state.value = _state.value.copy(isThinking = false)
+                    val latestUser = _state.value.userTranscript.trim()
+                    if (latestUser.isNotBlank()) {
+                        MultimodalAgentBridge.onUserFinalTranscript(latestUser)
+                    }
                 }
             }
 
@@ -451,6 +489,21 @@ class MultimodalLiveService(
                 val args = call.optJSONObject("args") ?: JSONObject()
 
                 val result = when (name) {
+                    "delegate_to_antigem_agent" -> {
+                        val task = args.optString("task", "").trim()
+                        val mode = args.optString("mode", "async_task")
+                        val isCoding = args.optBoolean("is_coding", false)
+                        MultimodalAgentBridge.dispatchToAgent(task = task, mode = mode, isCoding = isCoding)
+                        if (mode == "direct_control") {
+                            JSONObject()
+                                .put("status", "handed_over_to_agent")
+                                .put("instruction", "Direct device control handed over to AntiGem agent. Do not speak unless the agent asks you to.")
+                        } else {
+                            JSONObject()
+                                .put("status", "dispatched_to_agent")
+                                .put("instruction", "Task dispatched to AntiGem agent. Tell the user briefly in Bengali that the agent has started and you will update them when the agent responds.")
+                        }
+                    }
                     "multimodal_see_screen" -> {
                         val mode = args.optString("mode", "auto")
                         val vision = FastVisionRouter.captureScreen(mode)

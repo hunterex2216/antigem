@@ -492,7 +492,7 @@ private fun ArcherTopHeaderBar(
                     fontFamily = FontFamily.Monospace
                 )
                 Text(
-                    text = "127.0.0.1:1236 MCP ONLINE",
+                    text = "127.0.0.1:1240 MCP ONLINE",
                     color = MatrixGreen,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,

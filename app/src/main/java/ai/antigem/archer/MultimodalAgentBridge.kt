@@ -30,6 +30,12 @@ sealed class MultimodalBridgeCommand {
     ) : MultimodalBridgeCommand()
 }
 
+data class AgentTaskDispatch(
+    val task: String,
+    val mode: String = "async_task",
+    val isCoding: Boolean = false
+)
+
 /**
  * Thread-safe singleton coroutine bridge connecting [ArcherMultimodalMcpServer] (Antigravity agent)
  * to [MultimodalLiveService] without bloating [MultimodalLiveService].
@@ -48,6 +54,15 @@ object MultimodalAgentBridge {
 
     private val _commands = MutableSharedFlow<MultimodalBridgeCommand>(extraBufferCapacity = 16)
     val commands: SharedFlow<MultimodalBridgeCommand> = _commands.asSharedFlow()
+
+    private val _agentDispatches = MutableSharedFlow<AgentTaskDispatch>(extraBufferCapacity = 16)
+    val agentDispatches: SharedFlow<AgentTaskDispatch> = _agentDispatches.asSharedFlow()
+
+    fun dispatchToAgent(task: String, mode: String = "async_task", isCoding: Boolean = false) {
+        val clean = task.trim()
+        if (clean.isBlank()) return
+        _agentDispatches.tryEmit(AgentTaskDispatch(task = clean, mode = mode, isCoding = isCoding))
+    }
 
     @Volatile
     private var appContextRef: Context? = null

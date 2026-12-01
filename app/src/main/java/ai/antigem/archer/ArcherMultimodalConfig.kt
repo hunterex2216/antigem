@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets
 object ArcherMultimodalConfig {
     private const val TAG = "ArcherMultimodalConfig"
     const val SERVER_NAME = "archer-multimodal"
-    const val SERVER_URL = "http://127.0.0.1:1236/mcp"
+    const val SERVER_URL = "http://127.0.0.1:1240/mcp"
 
     /**
      * Auto-wires the ArcherMultimodalMcpServer into AntiGem's default MCP server configs
