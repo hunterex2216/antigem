@@ -3099,17 +3099,6 @@ object VoiceBiometricsEngine {
         val jsonStr = serializeProfilesJson(remaining)
         prefs.edit().putString(KEY_PROFILES_JSON, jsonStr).apply()
 
-        val appCtx = context.applicationContext
-        scope.launch(Dispatchers.IO) {
-            GoogleDriveMemorySyncService.backupGeneratedFileToDrive(
-                context = appCtx,
-                fileName = "All_Enrolled_Voice_Profiles.json",
-                contentBytes = jsonStr.toByteArray(Charsets.UTF_8),
-                summaryDescription = "Master Deep Voice Biometrics Registry (${remaining.size} Speakers)",
-                targetSubFolder = GoogleDriveMemorySyncService.SUBFOLDER_VOICE_PROFILES
-            )
-        }
-
         _state.value = _state.value.copy(
             enrolledProfiles = remaining,
             hasOwnerBossProfile = hasBoss,
@@ -3130,32 +3119,6 @@ object VoiceBiometricsEngine {
             .edit()
             .putString(KEY_PROFILES_JSON, jsonStr)
             .apply()
-
-        val singleProfileJson = JSONObject().apply {
-            put("cloudPath", "/AI_OS_Memory/Voice_Profiles/${latestProfile.id}.json")
-            put("profile", latestProfile.toJson())
-            put("allProfilesCount", allProfiles.size)
-        }.toString(2)
-
-        val safeName = latestProfile.speakerName.replace(Regex("[^a-zA-Z0-9\\u0980-\\u09FF_-]"), "_")
-        val appCtx = context.applicationContext
-        scope.launch(Dispatchers.IO) {
-            GoogleDriveMemorySyncService.backupGeneratedFileToDrive(
-                context = appCtx,
-                fileName = "VoicePrint_${safeName}.json",
-                contentBytes = singleProfileJson.toByteArray(Charsets.UTF_8),
-                summaryDescription = "Deep 32D Voice Print (${latestProfile.speakerName} • ${latestProfile.gender.labelEn} • ${latestProfile.meanPitchHz.toInt()}Hz • AutoLearn ${latestProfile.autoLearnUpdates}x)",
-                targetSubFolder = GoogleDriveMemorySyncService.SUBFOLDER_VOICE_PROFILES
-            )
-
-            GoogleDriveMemorySyncService.backupGeneratedFileToDrive(
-                context = appCtx,
-                fileName = "All_Enrolled_Voice_Profiles.json",
-                contentBytes = jsonStr.toByteArray(Charsets.UTF_8),
-                summaryDescription = "Master Deep Voice Biometrics Registry (${allProfiles.size} Speakers)",
-                targetSubFolder = GoogleDriveMemorySyncService.SUBFOLDER_VOICE_PROFILES
-            )
-        }
     }
 
     fun verifySensitiveActionOrReturnBlockMessageBn(

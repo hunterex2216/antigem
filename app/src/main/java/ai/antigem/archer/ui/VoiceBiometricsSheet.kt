@@ -636,13 +636,14 @@ fun VoiceBiometricsDetailSheet(
     }
 
     activeVoiceMatchTarget?.let { (targetName, isBoss, genderOverride) ->
-        GeminiVoiceMatchModal(
+        VoiceBiometricsEngine.startFiveSecondVoiceEnrollment(
+            context = context,
             speakerName = targetName,
             isOwnerBoss = isBoss,
             genderOverride = genderOverride,
-            onCompletedSummary = { msg -> onSpeakStatus(msg) },
-            onDismiss = { activeVoiceMatchTarget = null }
+            onComplete = { msg -> onSpeakStatus(msg) }
         )
+        activeVoiceMatchTarget = null
     }
 }
 
