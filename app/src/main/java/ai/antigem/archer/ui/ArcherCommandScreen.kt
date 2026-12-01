@@ -57,6 +57,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -86,6 +87,8 @@ import ai.antigem.archer.MultimodalAgentBridge
 import ai.antigem.archer.MultimodalLiveSessionState
 import ai.antigem.archer.PermanentScreenCaptureService
 import ai.antigem.archer.ScreenCaptureSessionBus
+import ai.antigem.archer.SmartRoutinesEngine
+import ai.antigem.archer.VoiceBiometricsEngine
 import ai.antigem.ui.chat.ChatViewModel
 import kotlinx.coroutines.launch
 
@@ -112,10 +115,17 @@ fun ArcherCommandScreen(
     val liveState by liveService.state.collectAsState()
     val screenCaptureState by ScreenCaptureSessionBus.state.collectAsState()
 
+    LaunchedEffect(context) {
+        VoiceBiometricsEngine.init(context)
+    }
+
     var typedCommand by remember { mutableStateOf("") }
     var isAutoTypeMode by remember { mutableStateOf(false) }
     var showApiKeySheet by remember { mutableStateOf(false) }
     var showAntiGemHubSheet by remember { mutableStateOf(false) }
+    var showSmartRoutinesSheet by remember { mutableStateOf(false) }
+    var showVoiceBiometricsSheet by remember { mutableStateOf(false) }
+    var voiceBiometricsTab by remember { mutableStateOf(0) }
 
     val screenCaptureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -195,9 +205,11 @@ fun ArcherCommandScreen(
         }
     }
 
-    BackHandler(enabled = showApiKeySheet || showAntiGemHubSheet) {
+    BackHandler(enabled = showApiKeySheet || showAntiGemHubSheet || showSmartRoutinesSheet || showVoiceBiometricsSheet) {
         showApiKeySheet = false
         showAntiGemHubSheet = false
+        showSmartRoutinesSheet = false
+        showVoiceBiometricsSheet = false
     }
 
     val hasApiKey = liveService.getEffectiveApiKey().isNotBlank()
@@ -259,7 +271,7 @@ fun ArcherCommandScreen(
                         label = "SMART ROUTINES",
                         icon = Icons.Default.AutoAwesome,
                         hasDoubleFrame = true,
-                        onClick = onNavigateToIde,
+                        onClick = { showSmartRoutinesSheet = true },
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -332,6 +344,30 @@ fun ArcherCommandScreen(
                     },
                     onOpenHub = { showApiKeySheet = true }
                 )
+
+                // 6b. Voice Biometrics & Boss Addressing HUD Pill
+                UpgradedVoiceBiometricsHudBar(
+                    onOpenDetailSheet = { tab ->
+                        voiceBiometricsTab = tab
+                        showVoiceBiometricsSheet = true
+                    },
+                    onQuickBossEnroll = {
+                        VoiceBiometricsEngine.startFiveSecondVoiceEnrollment(
+                            context = context,
+                            speakerName = "বস",
+                            isOwnerBoss = true,
+                            onComplete = { msg -> ai.antigem.MainActivity.showToast(msg) }
+                        )
+                    },
+                    onQuickGuestEnroll = {
+                        VoiceBiometricsEngine.startFiveSecondVoiceEnrollment(
+                            context = context,
+                            speakerName = "মেহমান",
+                            isOwnerBoss = false,
+                            onComplete = { msg -> ai.antigem.MainActivity.showToast(msg) }
+                        )
+                    }
+                )
             }
 
             // 7. Bottom Voice/Text Command Bar matching screenshot
@@ -395,6 +431,35 @@ fun ArcherCommandScreen(
                     showApiKeySheet = true
                 },
                 onDismiss = { showAntiGemHubSheet = false }
+            )
+        }
+
+        // Smart Routines Modal Sheet
+        if (showSmartRoutinesSheet) {
+            SmartRoutinesSheet(
+                onRunRoutine = { routineId ->
+                    val res = SmartRoutinesEngine.executeRoutine(
+                        context = context,
+                        routineIdOrQuery = routineId,
+                        onSpeakStatus = { summary ->
+                            scope.launch { MultimodalAgentBridge.speakViaMultimodal(summary) }
+                        }
+                    )
+                    ai.antigem.MainActivity.showToast(res.summaryBn)
+                    showSmartRoutinesSheet = false
+                },
+                onDismiss = { showSmartRoutinesSheet = false }
+            )
+        }
+
+        // Voice Biometrics Detail Sheet
+        if (showVoiceBiometricsSheet) {
+            VoiceBiometricsDetailSheet(
+                initialTab = voiceBiometricsTab,
+                onSpeakStatus = { msg ->
+                    scope.launch { MultimodalAgentBridge.speakViaMultimodal(msg) }
+                },
+                onDismiss = { showVoiceBiometricsSheet = false }
             )
         }
     }
@@ -1165,6 +1230,83 @@ private fun ArcherEmeraldCyberBackground() {
                 radius = 1.6.dp.toPx(),
                 center = Offset(size.width * rel.x, size.height * rel.y)
             )
+        }
+    }
+}
+
+@Composable
+private fun SmartRoutinesSheet(
+    onRunRoutine: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val routinesState by SmartRoutinesEngine.state.collectAsState()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.65f))
+            .clickable { onDismiss() },
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .background(Color(0xFF06160F))
+                .border(1.5.dp, MatrixGreen.copy(alpha = 0.75f), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .clickable(enabled = false) {}
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "SMART ROUTINES",
+                color = MatrixGreen,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 13.sp,
+                letterSpacing = 1.2.sp
+            )
+            routinesState.routines.forEach { routine ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF0B2217))
+                        .border(1.dp, CyberCyan.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                        .clickable { onRunRoutine(routine.id) }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = routine.titleBn,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                        Text(
+                            text = routine.subtitleBn,
+                            color = Color(0xFF9AC9B5),
+                            fontSize = 10.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        color = MatrixGreen.copy(alpha = 0.18f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, MatrixGreen)
+                    ) {
+                        Text(
+                            text = "RUN",
+                            color = MatrixGreen,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 10.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }
