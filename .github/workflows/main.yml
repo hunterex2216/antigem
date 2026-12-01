@@ -94,7 +94,7 @@ jobs:
       - name: Build debug APK
         run: |
           set +e
-          ./gradlew :app:assembleDebug --no-daemon --console=plain > build.log 2>&1
+          ./gradlew :app:assembleDebug -Pkotlin.incremental=false --no-daemon --console=plain > build.log 2>&1
           CODE=$?
           if [ $CODE -ne 0 ]; then
             echo "=================== ERROR SUMMARY ==================="
