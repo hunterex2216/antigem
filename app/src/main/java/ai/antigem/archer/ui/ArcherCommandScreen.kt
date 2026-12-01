@@ -313,8 +313,7 @@ fun ArcherCommandScreen(
                         if (liveState.isLiveActive) scope.launch { liveService.stopLiveSession() }
                     },
                     onToggleTts = { liveService.toggleSpeaker() },
-                    onOpenApiKeyClick = { showApiKeySheet = true },
-                    animationsPaused = showApiKeySheet || showAntiGemHubSheet
+                    onOpenApiKeyClick = { showApiKeySheet = true }
                 )
 
                 // 6. Compact Live Control Strip below Globe
